@@ -2,6 +2,11 @@
 #
 # sync-skills.sh — Sync skills from claude-skills repo into life-os plugin
 #
+# Each skill in SKILLS (and _shared-refs/) is mirrored recursively with
+# rsync --delete: subfolders are copied and files removed at the source are
+# removed here. Deletion is limited to those folders; other plugin skills
+# are never touched.
+#
 # Usage: ./scripts/sync-skills.sh [path-to-claude-skills]
 #
 # Default source: ../claude-skills (sibling directory)
@@ -38,28 +43,19 @@ for skill in "${SKILLS[@]}"; do
     continue
   fi
 
+  # Recursive mirror of the whole skill folder. --delete is scoped to $dst:
+  # it removes files dropped at the source, never other plugin skills.
   mkdir -p "$dst"
-
-  # Sync SKILL.md
-  if [ -f "$src/SKILL.md" ]; then
-    cp "$src/SKILL.md" "$dst/SKILL.md"
-    echo "  $skill/SKILL.md"
-  fi
-
-  # Sync references/
-  if [ -d "$src/references" ]; then
-    mkdir -p "$dst/references"
-    cp "$src/references/"* "$dst/references/" 2>/dev/null || true
-    echo "  $skill/references/*"
-  fi
+  rsync -a --checksum --delete "$src/" "$dst/"
+  echo "  $skill/"
 done
 
 # Sync _shared-refs/ (cited by multiple skills — must land at skills/_shared-refs/
 # so that a skill at skills/<name>/ resolves ../_shared-refs/ correctly)
 if [ -d "$SOURCE/_shared-refs" ]; then
   mkdir -p "$PLUGIN_DIR/skills/_shared-refs"
-  cp "$SOURCE/_shared-refs/"* "$PLUGIN_DIR/skills/_shared-refs/"
-  echo "  _shared-refs/*"
+  rsync -a --checksum --delete "$SOURCE/_shared-refs/" "$PLUGIN_DIR/skills/_shared-refs/"
+  echo "  _shared-refs/"
 fi
 
 echo ""
