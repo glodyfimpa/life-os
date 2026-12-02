@@ -13,6 +13,15 @@
 
 set -euo pipefail
 
+# Dev-only material that must not ship in the plugin. grid-stop-hook is a
+# personal Stop hook wired in ~/.claude/settings.json, not a plugin hook.
+MIRROR_EXCLUDES=(
+  --exclude='.git'
+  --exclude='.DS_Store'
+  --exclude='/tests/'
+  --exclude='/bin/grid-stop-hook'
+)
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PLUGIN_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 SOURCE="${1:-$PLUGIN_DIR/../claude-skills}"
@@ -45,19 +54,26 @@ for skill in "${SKILLS[@]}"; do
 
   # Recursive mirror of the whole skill folder. --delete is scoped to $dst:
   # it removes files dropped at the source, never other plugin skills.
+  # A symlinked destination is owned elsewhere: never write through it.
+  if [ -L "$dst" ]; then
+    echo "Warning: $dst is a symlink, left untouched"
+    continue
+  fi
   mkdir -p "$dst"
-  rsync -a --checksum --delete "$src/" "$dst/"
+  rsync -a --checksum --delete "${MIRROR_EXCLUDES[@]}" "$src/" "$dst/"
   echo "  $skill/"
 done
 
 # Sync _shared-refs/ (cited by multiple skills — must land at skills/_shared-refs/
 # so that a skill at skills/<name>/ resolves ../_shared-refs/ correctly)
-if [ -d "$SOURCE/_shared-refs" ]; then
+if [ -L "$PLUGIN_DIR/skills/_shared-refs" ]; then
+  echo "Warning: skills/_shared-refs is a symlink, left untouched"
+elif [ -d "$SOURCE/_shared-refs" ]; then
   mkdir -p "$PLUGIN_DIR/skills/_shared-refs"
-  rsync -a --checksum --delete "$SOURCE/_shared-refs/" "$PLUGIN_DIR/skills/_shared-refs/"
+  rsync -a --checksum --delete "${MIRROR_EXCLUDES[@]}" "$SOURCE/_shared-refs/" "$PLUGIN_DIR/skills/_shared-refs/"
   echo "  _shared-refs/"
 fi
 
 echo ""
 echo "Sync complete. Changes:"
-cd "$PLUGIN_DIR" && git diff --stat skills/ 2>/dev/null || echo "(not a git repo or no changes)"
+cd "$PLUGIN_DIR" && git status --short skills/ 2>/dev/null || echo "(not a git repo or no changes)"

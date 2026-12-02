@@ -80,3 +80,39 @@ run_sync() {
   run_sync
   [ "$status" -ne 0 ]
 }
+
+@test "symlinked destination skill is left untouched, nothing deleted behind the link" {
+  mkdir -p "$TMP/outside"
+  echo "keep" > "$TMP/outside/keep.md"
+  rm -rf "$PLUGIN/skills/weekly-planner"
+  ln -s "$TMP/outside" "$PLUGIN/skills/weekly-planner"
+  run_sync
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TMP/outside/keep.md")" = "keep" ]
+  [ ! -e "$TMP/outside/SKILL.md" ]
+}
+
+@test "symlinked _shared-refs destination is left untouched" {
+  mkdir -p "$TMP/outside"
+  echo "keep" > "$TMP/outside/keep.md"
+  rm -rf "$PLUGIN/skills/_shared-refs"
+  ln -s "$TMP/outside" "$PLUGIN/skills/_shared-refs"
+  run_sync
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TMP/outside/keep.md")" = "keep" ]
+  [ ! -e "$TMP/outside/language.md" ]
+}
+
+@test "tests/, bin/grid-stop-hook, .git and .DS_Store are not mirrored" {
+  mkdir -p "$SRC/weekly-planner/tests" "$SRC/weekly-planner/bin" "$SRC/weekly-planner/.git"
+  echo t > "$SRC/weekly-planner/tests/a.bats"
+  echo h > "$SRC/weekly-planner/bin/grid-stop-hook"
+  echo g > "$SRC/weekly-planner/.git/HEAD"
+  echo d > "$SRC/weekly-planner/.DS_Store"
+  run_sync
+  [ "$status" -eq 0 ]
+  [ ! -e "$PLUGIN/skills/weekly-planner/tests" ]
+  [ ! -e "$PLUGIN/skills/weekly-planner/bin/grid-stop-hook" ]
+  [ ! -e "$PLUGIN/skills/weekly-planner/.git" ]
+  [ ! -e "$PLUGIN/skills/weekly-planner/.DS_Store" ]
+}
