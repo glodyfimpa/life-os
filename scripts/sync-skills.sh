@@ -52,8 +52,9 @@ for skill in "${SKILLS[@]}"; do
     continue
   fi
 
-  # An empty or half-written source (interrupted clone, git mv in progress)
-  # would make rsync --delete wipe the plugin copy: require its SKILL.md.
+  # A source without SKILL.md (empty folder, git mv in progress) would make
+  # rsync --delete wipe the plugin copy: require it. A source that has
+  # SKILL.md but lacks other files still mirrors as is.
   if [ ! -f "$src/SKILL.md" ]; then
     echo "Warning: $src has no SKILL.md, skipping"
     continue
@@ -75,8 +76,10 @@ done
 # so that a skill at skills/<name>/ resolves ../_shared-refs/ correctly)
 if [ -L "$PLUGIN_DIR/skills/_shared-refs" ]; then
   echo "Warning: skills/_shared-refs is a symlink, left untouched"
-elif [ -d "$SOURCE/_shared-refs" ] && [ -z "$(ls -A "$SOURCE/_shared-refs")" ]; then
-  echo "Warning: $SOURCE/_shared-refs is empty, skipping"
+elif [ -d "$SOURCE/_shared-refs" ] && [ -z "$(find "$SOURCE/_shared-refs" -type f ! -name .DS_Store ! -path '*/.git/*' | head -n 1)" ]; then
+  # Only files rsync would copy count: a leftover .DS_Store must not let
+  # --delete wipe the plugin copy.
+  echo "Warning: $SOURCE/_shared-refs has nothing to sync, skipping"
 elif [ -d "$SOURCE/_shared-refs" ]; then
   mkdir -p "$PLUGIN_DIR/skills/_shared-refs"
   rsync -a --checksum --delete --delete-excluded "${MIRROR_EXCLUDES[@]}" "$SOURCE/_shared-refs/" "$PLUGIN_DIR/skills/_shared-refs/"

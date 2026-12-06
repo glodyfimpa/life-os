@@ -141,3 +141,11 @@ run_sync() {
   [ "$status" -eq 0 ]
   [ "$(cat "$PLUGIN/skills/_shared-refs/removed.md")" = "stale shared" ]
 }
+
+@test "source _shared-refs/ with only .DS_Store counts as empty, plugin copy kept" {
+  rm -f "$SRC/_shared-refs/language.md"
+  echo d > "$SRC/_shared-refs/.DS_Store"
+  run_sync
+  [ "$status" -eq 0 ]
+  [ "$(cat "$PLUGIN/skills/_shared-refs/removed.md")" = "stale shared" ]
+}
