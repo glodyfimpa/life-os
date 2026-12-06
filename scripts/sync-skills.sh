@@ -39,6 +39,22 @@ SKILLS=(
   "weekly-planner"
 )
 
+# True when rsync, with the same excludes, would copy at least one non-directory
+# entry from $1. rsync itself answers, so symlinks and excludes are judged
+# exactly as the real sync judges them.
+has_syncable_content() {
+  local empty listing
+  empty="$(mktemp -d)"
+  listing="$(rsync -an --out-format='%n' "${MIRROR_EXCLUDES[@]}" "$1/" "$empty/")" || {
+    rmdir "$empty"
+    echo "Error: rsync dry run failed on $1" >&2
+    exit 1
+  }
+  rmdir "$empty"
+  # No pipe: under pipefail an early grep -q exit could fail the writer.
+  grep -q '[^/]$' <<< "$listing"
+}
+
 echo "Source: $SOURCE"
 echo "Target: $PLUGIN_DIR/skills/"
 echo ""
@@ -76,9 +92,9 @@ done
 # so that a skill at skills/<name>/ resolves ../_shared-refs/ correctly)
 if [ -L "$PLUGIN_DIR/skills/_shared-refs" ]; then
   echo "Warning: skills/_shared-refs is a symlink, left untouched"
-elif [ -d "$SOURCE/_shared-refs" ] && [ -z "$(find "$SOURCE/_shared-refs" -type f ! -name .DS_Store ! -path '*/.git/*' | head -n 1)" ]; then
-  # Only files rsync would copy count: a leftover .DS_Store must not let
-  # --delete wipe the plugin copy.
+elif [ -d "$SOURCE/_shared-refs" ] && ! has_syncable_content "$SOURCE/_shared-refs"; then
+  # A source with nothing to copy (empty, or only .DS_Store/excluded files)
+  # must not let --delete wipe the plugin copy.
   echo "Warning: $SOURCE/_shared-refs has nothing to sync, skipping"
 elif [ -d "$SOURCE/_shared-refs" ]; then
   mkdir -p "$PLUGIN_DIR/skills/_shared-refs"

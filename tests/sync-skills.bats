@@ -147,5 +147,35 @@ run_sync() {
   echo d > "$SRC/_shared-refs/.DS_Store"
   run_sync
   [ "$status" -eq 0 ]
+  [[ "$output" == *"nothing to sync"* ]]
   [ "$(cat "$PLUGIN/skills/_shared-refs/removed.md")" = "stale shared" ]
+}
+
+@test "source _shared-refs/ with only excluded content counts as empty, plugin copy kept" {
+  rm -f "$SRC/_shared-refs/language.md"
+  mkdir -p "$SRC/_shared-refs/tests"
+  echo t > "$SRC/_shared-refs/tests/a.bats"
+  echo "gitdir: elsewhere" > "$SRC/_shared-refs/.git"
+  run_sync
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"nothing to sync"* ]]
+  [ "$(cat "$PLUGIN/skills/_shared-refs/removed.md")" = "stale shared" ]
+}
+
+@test "symlinked source _shared-refs/ is synced" {
+  mv "$SRC/_shared-refs" "$TMP/real-shared"
+  ln -s "$TMP/real-shared" "$SRC/_shared-refs"
+  run_sync
+  [ "$status" -eq 0 ]
+  [ "$(cat "$PLUGIN/skills/_shared-refs/language.md")" = "shared" ]
+  [ ! -e "$PLUGIN/skills/_shared-refs/removed.md" ]
+}
+
+@test "source _shared-refs/ holding only file symlinks is synced" {
+  mv "$SRC/_shared-refs/language.md" "$TMP/language.md"
+  ln -s "$TMP/language.md" "$SRC/_shared-refs/language.md"
+  run_sync
+  [ "$status" -eq 0 ]
+  [ -L "$PLUGIN/skills/_shared-refs/language.md" ]
+  [ ! -e "$PLUGIN/skills/_shared-refs/removed.md" ]
 }
