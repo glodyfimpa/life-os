@@ -116,3 +116,28 @@ run_sync() {
   [ ! -e "$PLUGIN/skills/weekly-planner/.git" ]
   [ ! -e "$PLUGIN/skills/weekly-planner/.DS_Store" ]
 }
+
+@test "excluded files already in the plugin are removed" {
+  mkdir -p "$PLUGIN/skills/weekly-planner/tests" "$PLUGIN/skills/weekly-planner/bin"
+  echo old > "$PLUGIN/skills/weekly-planner/tests/old.bats"
+  echo h > "$PLUGIN/skills/weekly-planner/bin/grid-stop-hook"
+  run_sync
+  [ "$status" -eq 0 ]
+  [ ! -e "$PLUGIN/skills/weekly-planner/tests" ]
+  [ ! -e "$PLUGIN/skills/weekly-planner/bin/grid-stop-hook" ]
+}
+
+@test "source skill without SKILL.md is skipped, plugin copy kept" {
+  rm -f "$SRC/weekly-planner/SKILL.md"
+  run_sync
+  [ "$status" -eq 0 ]
+  [ "$(cat "$PLUGIN/skills/weekly-planner/SKILL.md")" = "skill v1" ]
+  [ "$(cat "$PLUGIN/skills/weekly-planner/references/diario.md")" = "old name" ]
+}
+
+@test "empty source _shared-refs/ is skipped, plugin copy kept" {
+  rm -f "$SRC/_shared-refs/language.md"
+  run_sync
+  [ "$status" -eq 0 ]
+  [ "$(cat "$PLUGIN/skills/_shared-refs/removed.md")" = "stale shared" ]
+}

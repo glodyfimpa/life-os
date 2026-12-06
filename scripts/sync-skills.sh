@@ -52,6 +52,13 @@ for skill in "${SKILLS[@]}"; do
     continue
   fi
 
+  # An empty or half-written source (interrupted clone, git mv in progress)
+  # would make rsync --delete wipe the plugin copy: require its SKILL.md.
+  if [ ! -f "$src/SKILL.md" ]; then
+    echo "Warning: $src has no SKILL.md, skipping"
+    continue
+  fi
+
   # Recursive mirror of the whole skill folder. --delete is scoped to $dst:
   # it removes files dropped at the source, never other plugin skills.
   # A symlinked destination is owned elsewhere: never write through it.
@@ -60,7 +67,7 @@ for skill in "${SKILLS[@]}"; do
     continue
   fi
   mkdir -p "$dst"
-  rsync -a --checksum --delete "${MIRROR_EXCLUDES[@]}" "$src/" "$dst/"
+  rsync -a --checksum --delete --delete-excluded "${MIRROR_EXCLUDES[@]}" "$src/" "$dst/"
   echo "  $skill/"
 done
 
@@ -68,9 +75,11 @@ done
 # so that a skill at skills/<name>/ resolves ../_shared-refs/ correctly)
 if [ -L "$PLUGIN_DIR/skills/_shared-refs" ]; then
   echo "Warning: skills/_shared-refs is a symlink, left untouched"
+elif [ -d "$SOURCE/_shared-refs" ] && [ -z "$(ls -A "$SOURCE/_shared-refs")" ]; then
+  echo "Warning: $SOURCE/_shared-refs is empty, skipping"
 elif [ -d "$SOURCE/_shared-refs" ]; then
   mkdir -p "$PLUGIN_DIR/skills/_shared-refs"
-  rsync -a --checksum --delete "${MIRROR_EXCLUDES[@]}" "$SOURCE/_shared-refs/" "$PLUGIN_DIR/skills/_shared-refs/"
+  rsync -a --checksum --delete --delete-excluded "${MIRROR_EXCLUDES[@]}" "$SOURCE/_shared-refs/" "$PLUGIN_DIR/skills/_shared-refs/"
   echo "  _shared-refs/"
 fi
 
